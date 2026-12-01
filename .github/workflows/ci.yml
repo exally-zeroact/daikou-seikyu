@@ -121,8 +121,32 @@ jobs:
 
         run: node tests/font-slim.test.mjs --self-test
 
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+
+  # ★画面の E2E は 別の job・公式の 箱で 走らせる★ 2026-12-02
+  #   前は quality の 中で `npx playwright install --with-deps chromium`＝apt の 取り込みが 遅い 日に 110〜196秒
+  #   （直近16回の 5回・テスト線の 新しい 4回は 全部）。箱の 立ち上げは 約35秒で 一定（Daikou-app の webkit job で 測った）。
+  #   別の job に した ので quality（lint・vitest 等）と 並べて 走る。箱の 版は package-lock の @playwright/test と 揃える（下の 段で 見る）
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HUSKY: "0"
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Playwright の 版が 箱と 同じか
+        # 違うと 箱の 中の 道具が 見つからず 赤に なる＝先に 訳の 出る 形で 止める
+        run: node -e "const v=require('@playwright/test/package.json').version; if(v!=='1.60.0'){console.error('箱は 1.60.0・入ったのは '+v+'＝ci.yml の image を 揃える');process.exit(1)}"
 
       - name: E2E (playwright)
         run: npm run test:e2e
