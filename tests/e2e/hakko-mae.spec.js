@@ -83,14 +83,18 @@ async function open(page, arg) {
   // 紙に 載った 行を 数える（作る 物は 変えない）
   await page.evaluate(() => {
     window.__KAMI__ = [];
+    // ★裏の 先作り（_prebuildPreview＝ログイン後 資産が 温まったら 最新の 月を 1枚 作る・控えも 番号も 作らない）は 数えない★ 2026-12-02
+    //   温まりが 出す 押しの 間に 終わると、先作りの 行（12月に 動いた t1）が 紙に 混ざって 見えた（CI 1/18 の 揺れ・実際の 紙は t0 だけ）
+    const sakizukuri = () => /_prebuildPreview/.test(new Error().stack || "");
     const one = InvoicePDF.buildOne;
     InvoicePDF.buildOne = function (master, co, rows) {
-      if (window.__DASU__) window.__KAMI__.push({ co: co, ids: rows.map((r) => r.id) });
+      if (window.__DASU__ && !sakizukuri())
+        window.__KAMI__.push({ co: co, ids: rows.map((r) => r.id) });
       return one.apply(this, arguments);
     };
     const mon = InvoicePDF.buildMonth;
     InvoicePDF.buildMonth = function (master, db, month, acc) {
-      if (window.__DASU__)
+      if (window.__DASU__ && !sakizukuri())
         window.__KAMI__.push({
           co: "*",
           ids: db
