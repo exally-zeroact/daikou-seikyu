@@ -16,11 +16,13 @@
       /* ===== 入金管理 ===== */
       .pay-summary {
         display: flex;
+        flex-wrap: wrap; /* ★狭い・桁が多い時は 残額を 次の段へ（画面の外へ 出さない）★ 2026-12-12 見切れの網 */
         gap: 8px;
         margin-bottom: 12px;
       }
       .pay-sum-cell {
-        flex: 1;
+        flex: 1 1 0;
+        min-width: max-content; /* 金額は 切らない・入らなければ 段を 分ける */
         background: #f7f9fc;
         border: 1.5px solid #e2eaf4;
         border-radius: 12px;

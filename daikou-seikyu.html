@@ -1398,11 +1398,13 @@
       /* ===== 入金管理 ===== */
       .pay-summary {
         display: flex;
+        flex-wrap: wrap; /* ★狭い・桁が多い時は 残額を 次の段へ（画面の外へ 出さない）★ 2026-12-12 見切れの網 */
         gap: 8px;
         margin-bottom: 12px;
       }
       .pay-sum-cell {
-        flex: 1;
+        flex: 1 1 0;
+        min-width: max-content; /* 金額は 切らない・入らなければ 段を 分ける */
         background: #f7f9fc;
         border: 1.5px solid #e2eaf4;
         border-radius: 12px;
@@ -1611,6 +1613,17 @@
       }
       .rep-rem {
         color: #c0392b;
+      }
+      /* ★幅 340 以下は 列の 左右の 余白と 字を 詰める（7桁の 金額 3列が 280 幅に 入る）★ 2026-12-12 見切れの網 */
+      @media (max-width: 340px) {
+        .rep-table {
+          font-size: 11px;
+        }
+        .rep-table th,
+        .rep-table td {
+          padding-left: 2px;
+          padding-right: 2px;
+        }
       }
       .rep-table tfoot td {
         border-top: 1.5px solid #dbe7f7;
@@ -2025,6 +2038,15 @@
         min-width: 0;
         font-size: 16px;
         padding: 8px 10px;
+      }
+      /* ★幅 340 以下は ＋追加 を 下の段へ＝欄を 横いっぱいに（薄い字を 切らない）★ 2026-12-12 見切れの網 */
+      @media (max-width: 340px) {
+        .addcustom {
+          flex-wrap: wrap;
+        }
+        .addcustom-inp {
+          flex: 1 1 100%;
+        }
       }
       .addcustom-btn {
         flex: 0 0 auto;
@@ -12894,7 +12916,7 @@
           '<div class="chip-row">' +
           chips +
           "</div>" +
-          '<div class="addcustom"><input class="finput addcustom-inp" placeholder="自由な項目名（例：台数）" ' +
+          '<div class="addcustom"><input class="finput addcustom-inp" placeholder="項目名（例：台数）" ' +
           NOFILL +
           " onkeydown=\"if(event.key==='Enter'){addCustomItem('" +
           esc(co) +

@@ -85,7 +85,7 @@
           '<div class="chip-row">' +
           chips +
           "</div>" +
-          '<div class="addcustom"><input class="finput addcustom-inp" placeholder="自由な項目名（例：台数）" ' +
+          '<div class="addcustom"><input class="finput addcustom-inp" placeholder="項目名（例：台数）" ' +
           NOFILL +
           " onkeydown=\"if(event.key==='Enter'){addCustomItem('" +
           esc(co) +
