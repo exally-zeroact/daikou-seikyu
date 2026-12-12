@@ -46,6 +46,12 @@ export default defineConfig({
   projects: [
     // ①画面の組（軽い）＝先に全部
     { name: "画面", testIgnore: HEAVY, use: { ...devices["Desktop Chrome"] } },
+    // ①' 見切れの網を WebKit でも（iPhone の Safari と同じ描き方）＝司さん 12-07「どんなサイズのスマホでも」
+    {
+      name: "見切れ(WebKit)",
+      testMatch: "**/mikire-haba.spec.js",
+      use: { ...devices["Desktop Safari"] },
+    },
     // ②紙の組（重い）＝画面の組が終わってから・持ち時間120秒
     {
       name: "紙(重い)",

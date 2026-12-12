@@ -73,6 +73,10 @@
         ";",
       "border-radius:20px;box-shadow:0 6px 22px " + c.shadow + ";padding:26px 20px 22px;",
       "text-align:center;box-sizing:border-box;}",
+      // ★幅 340 以下の電話では 外の余白と 枠の中の余白を 詰める★ 2026-12-12（司さん 12-07「どんなサイズのスマホでも」）
+      //   280 幅で 薄い字「新しいパスワード」等が 欄より長くなる＝Exally 0c323ae と 同じ 数で 詰める
+      "@media (max-width:340px){.login-ov{padding-left:10px;padding-right:10px;}",
+      ".login-card{padding-left:14px;padding-right:14px;}}",
       ".login-logo{font-family:'DM Mono',ui-monospace,monospace;font-size:27px;letter-spacing:2px;",
       "color:" + c.accent + ";}",
       // ★製品名を渡された時（＝日本語や絵文字が入る）は英字用の書体と字間を当てない★
