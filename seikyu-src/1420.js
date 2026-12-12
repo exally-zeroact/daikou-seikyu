@@ -1,3 +1,70 @@
+      // ★会社毎テンプレ選択（この会社専用 or 全体設定）。設定の全体ギャラリーを会社編集に持ち込む形。
+      function companyTplHTML(co) {
+        var m = MASTER[co];
+        var hasOwn = !!m.pdfDesign;
+        var gdv = resolveDesignVariant(); // 全体の解決結果（未指定時の表示用）
+        var design = hasOwn ? (m.pdfDesign === "classic" ? "classic" : "elegant") : "elegant";
+        var curVar =
+          design === "classic" ? m.classicVariant || "diag_logo" : m.elegantVariant || "logo";
+        var html =
+          '<div class="card-label" style="margin-top:14px;">請求書テンプレ（この会社）</div>' +
+          '<label class="toggle-row"><input type="checkbox" ' +
+          (hasOwn ? "checked" : "") +
+          " onchange=\"toggleCompanyTpl('" +
+          esc(co) +
+          "',this.checked)\"> この会社だけ専用テンプレにする</label>";
+        if (!hasOwn) {
+          html +=
+            '<div class="scr-sub" style="margin:2px 0 0;">未指定＝全体設定（現在: ' +
+            esc(DESIGN_LABELS[gdv.design] + "・" + gdv.variant.label) +
+            "）を使います。</div>";
+          return html;
+        }
+        html +=
+          '<div class="dseg" style="display:flex;gap:6px;margin:6px 0;">' +
+          Object.keys(DESIGN_LABELS)
+            .map(function (d) {
+              return (
+                '<button type="button" class="dseg-btn' +
+                (d === design ? " on" : "") +
+                '" onclick="setCompanyDesign(\'' +
+                esc(co) +
+                "','" +
+                d +
+                "')\">" +
+                DESIGN_LABELS[d] +
+                "</button>"
+              );
+            })
+            .join("") +
+          "</div>";
+        html +=
+          '<div class="tpl-grid">' +
+          designVariants(design)
+            .map(function (v) {
+              return (
+                '<button type="button" class="tpl-card' +
+                (v.key === curVar ? " on" : "") +
+                '" onclick="setCompanyVariant(\'' +
+                esc(co) +
+                "','" +
+                design +
+                "','" +
+                v.key +
+                "')\">" +
+                '<div class="tpl-badge">✓</div>' +
+                tplThumbBox(design, v) +
+                '<div class="tpl-meta"><div class="tpl-name">' +
+                esc(v.label) +
+                '</div><div class="tpl-desc">' +
+                esc(v.desc) +
+                "</div></div></button>"
+              );
+            })
+            .join("") +
+          "</div>";
+        return html;
+      }
       function toggleCompanyTpl(co, on) {
         var m = MASTER[co];
         if (on) {
@@ -181,88 +248,4 @@
         try {
           e.dataTransfer.setData("text/plain", _drag.key);
         } catch (x) {}
-      }
-      function dndOver(e) {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-      }
-      function dndDrop(e, co) {
-        e.preventDefault();
-        var target = e.currentTarget.dataset.key;
-        if (_drag.co !== co || _drag.key === target) return;
-        var arr = MASTER[co].items;
-        var from = arr.indexOf(_drag.key),
-          to = arr.indexOf(target);
-        if (from < 0 || to < 0) return;
-        arr.splice(to, 0, arr.splice(from, 1)[0]);
-        saveMaster();
-        reopen(co);
-      }
-      function dndEnd(e) {
-        e.currentTarget.classList.remove("dragging");
-      }
-
-      function openAddCompany() {
-        document.getElementById("modalTitle").textContent = "会社を追加";
-        document.getElementById("modalBody").innerHTML =
-          '<div class="frow"><div class="flabel">会社名（宛名）</div><input class="finput" id="newCoName" placeholder="例：テスト物流株式会社"></div>' +
-          '<div class="scr-sub" style="margin:2px 0 10px;">追加した後、設定→会社マスタで 項目・順番 を決められます（初めは 日付／行き先／金額）。</div>' +
-          '<button class="btn btn-primary" onclick="addCompany()">保存する</button>';
-        openModal();
-      }
-      var KAISHA_KIKU_CHU = false; // 会社の 足し・付け替えを 確かめている 間（2回 押しで 2回 訊かない・対立役）
-      async function addCompany() {
-        if (KAISHA_KIKU_CHU) {
-          toast("会社の 記録を 確かめています。少し 待ってから もう一度 押してください。");
-          return;
-        }
-        KAISHA_KIKU_CHU = true;
-        try {
-          await addCompanyHontai();
-        } finally {
-          KAISHA_KIKU_CHU = false;
-        }
-      }
-      async function addCompanyHontai() {
-        var name = document.getElementById("newCoName").value.trim();
-        if (!name) {
-          toast("会社名を入力してください");
-          return;
-        }
-        if (MASTER[name]) {
-          toast("同名の会社があります");
-          return;
-        }
-        // 同じ 名前で 消した 会社の 記録が 残っていれば 混ぜるかを 訊く（読めない 時は 足さない）
-        var nokori = await sakiNiAruGyou(name);
-        if (!nokori) {
-          toast(
-            "会社を 足しませんでした（同じ 名前の 記録の 確かめを 読めませんでした）。もう一度 試してください。"
-          );
-          return;
-        }
-        if (!mazeruKaKiku(name, nokori)) {
-          toast(
-            "会社を 足しませんでした（残っている 記録と 混ぜない）。別の 名前に してください。"
-          );
-          return;
-        }
-        if (MASTER[name]) {
-          toast("同名の会社があります"); // 読んでいる 間に 別の 道で 足された
-          return;
-        }
-        MASTER[name] = {
-          account_id: CURRENT_ACCOUNT,
-          items: ["日付", "行き先", "金額"],
-          widths: { 日付: 64, 行き先: 260, 金額: 110 },
-          lead: "{月}月のご利用分です。",
-          tableTitle: "運転業務委託料",
-          noteSummary: false,
-          noteGroups: [],
-        };
-        saveMaster();
-        closeModal();
-        renderMaster();
-        refreshCompanySelects();
-        toast("保存しました");
       }

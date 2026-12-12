@@ -246,6 +246,18 @@
         entryRows = [blankEntry()];
         renderEntry();
         toast(recs.length + "件を保存しました");
+        // ★車つきの 手の 行を 足した＝その 車×日の 事務所の 手打ちの 請求書の 額を 外す★（TEGYOU・保存は 済んでいる）
+        var teRecs = recs.filter(function (x) {
+          return x.id && _teGyouKa(x);
+        });
+        if (teRecs.length)
+          _teGyouHazusu(
+            teRecs.map(function (x) {
+              return x.id;
+            }),
+            [],
+            teRecs.map(_teKagi)
+          );
       }
 
       /* ===================================================================
