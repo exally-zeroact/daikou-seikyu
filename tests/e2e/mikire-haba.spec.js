@@ -107,12 +107,11 @@ export function sokuru(allow) {
 }
 
 // ★パスワードを決め直す画面（メールから戻った人）★＝stops.js に無い所なので ここで足す
-//   ログイン前の所で 外に出てから ?pwreset=1 で 読み直す。閉じる時は 目印を消してから 入り直す
-const LOGIN = STOPS.find((s) => s.name === "ログイン前");
+//   ★N6 2026-12-13★ 再設定の札は「印＋鍵あり」の時だけ出る（鍵なし＝ログインの札で訳を言う）＝
+//   入ったまま ?pwreset=1 で 読み直す。閉じる時は 目印を消して 読み直す（鍵は 残る＝そのまま 入る）
 const RESET = {
   name: "パスワード決め直し",
   open: async (p) => {
-    await LOGIN.open(p);
     await p.evaluate(() => history.replaceState(null, "", location.pathname + "?pwreset=1"));
     await p.reload({ waitUntil: "load" });
     await p.waitForSelector("#loginReset", { state: "visible", timeout: 30000 });
@@ -120,7 +119,7 @@ const RESET = {
   },
   close: async (p) => {
     await p.evaluate(() => history.replaceState(null, "", location.pathname));
-    await LOGIN.close(p);
+    await p.reload({ waitUntil: "load" });
   },
 };
 const ALL = [...STOPS, RESET];
