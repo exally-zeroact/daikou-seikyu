@@ -124,6 +124,8 @@
         c.line +
         ";}",
       ".login-btn:disabled{opacity:.55;}",
+      /* ★N6★ 釦が 縦に 続く 所（再設定の［これにする］→［ログイン画面へ戻る］）は 間を 空ける＝押す所44pxも 重ならない */
+      ".login-btn+.login-btn{margin-top:12px;}",
     ].join("");
   }
 

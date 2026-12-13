@@ -92,6 +92,10 @@ for (const [na, path] of [
 test("⑤ 再設定の 札の［ログイン画面へ戻る］＝ログインの 札へ 戻れる", async ({ page }) => {
   await hiraku(page, URL0 + "?pwreset=1", { kagi: true });
   await expect(page.locator("#btnResetBack")).toBeVisible();
+  // 釦の 間（くっつけない・押す所44pxも 重ねない）
+  const a = await page.locator("#btnSetPass").boundingBox();
+  const b = await page.locator("#btnResetBack").boundingBox();
+  expect(b.y - (a.y + a.height), "★釦が くっついている★").toBeGreaterThanOrEqual(8);
   await page.locator("#btnResetBack").click();
   await expect(page.locator("#loginEmail")).toBeVisible();
   await expect(page.locator("#loginNew")).toHaveCount(0);
