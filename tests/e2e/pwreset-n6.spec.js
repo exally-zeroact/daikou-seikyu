@@ -10,14 +10,17 @@ const URL0 = "/daikou-seikyu.html";
 const EXPIRED = "このリンクは使えません（期限切れか使用済み）";
 
 async function hiraku(page, path, { kagi }) {
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
   await page.route(/cdn\.jsdelivr\.net/, (r) => r.abort());
   if (!kagi) await page.addInitScript(() => (window.__FAKE_NO_SESSION__ = true));
   await page.addInitScript({ path: "tests/e2e/fake-supabase.js" });
   // 偽の 倉庫を 空から（前の 試験の 鍵を 持ち越さない）
   await page.goto(URL0 + "?n6=junbi", { waitUntil: "load" });
   await page.evaluate(() => localStorage.clear());
+  // 準備の 頁で 読み込み中の 物（pdf.js 等）が 頁を 移る 時に 切れて 出す 失敗は 数えない（CI の WebKit で 出た）＝
+  // 空の 頁を 挟んでから 数え始める。数えるのは 試す 頁の 物だけ
+  await page.goto("about:blank");
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(path, { waitUntil: "load" });
   return errors;
 }
@@ -46,10 +49,11 @@ test("① 正しい リンク＋鍵あり＝再設定の 窓が 残り、決め�
   await haitta(page);
   expect(page.url()).not.toContain("pwreset");
   expect(await page.evaluate(() => window.__FAKE_PW_SET__)).toBe(1);
+  // 読み直しで 切れる 物を 拾わない よう、読み直す 前に 見る
+  expect(errors).toEqual([]);
   await page.reload({ waitUntil: "load" });
   await haitta(page);
   await expect(page.locator("#loginOv")).not.toHaveClass(/open/);
-  expect(errors).toEqual([]);
 });
 
 test("② ふつうに 開く＋鍵あり＝そのまま 入る（窓は 出ない）", async ({ page }) => {
