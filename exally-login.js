@@ -157,6 +157,8 @@
       return "メールの確認がまだです。届いたメールを開いてください";
     if (/Failed to fetch|NetworkError|fetch failed/i.test(m))
       return "つながりませんでした。電波を確かめてください";
+    if (/Auth session missing/i.test(m)) return EXPIRED;
+    if (/should be different/i.test(m)) return "前と違うパスワードにしてください";
     return m;
   }
 
@@ -166,6 +168,19 @@
        ③Supabase からの合図 PASSWORD_RECOVERY（mount の中で拾う）
      1通りだけにすると、Supabase の付け方が変わった日に ★黙って行き止まり★ になる。 */
   var RESET_MARK = "pwreset=1";
+  /* ★N6 2026-12-13★ 期限切れ・使用済みのリンクで来た人に出す字（行き止まりにしない） */
+  var EXPIRED =
+    "このリンクは使えません（期限切れか使用済み）。もう一度［パスワードを忘れた］から送ってください";
+  /* リンクが倉庫に断られた印（Supabase が # か ? に付ける）。
+     この時 supabase-js は前の鍵を消さない＝入っている人は普通に入れる（決めるのは boot が鍵の有無で） */
+  function linkError() {
+    try {
+      var h = String(location.hash || "") + "&" + String(location.search || "");
+      return /(^|[#&?])error_code=/.test(h) || /(^|[#&?])error=access_denied(&|$)/.test(h);
+    } catch (e) {
+      return false;
+    }
+  }
   var recoveryOn = false;
   function isRecovery() {
     if (recoveryOn) return true;
@@ -245,6 +260,7 @@
         'autocomplete="new-password" placeholder="新しいパスワード">' +
         '<div class="login-err" id="loginResetErr"></div>' +
         '<button class="login-btn login-btn-main" type="button" id="btnSetPass">これにする</button>' +
+        '<button class="login-btn login-btn-sub" type="button" id="btnResetBack">ログイン画面へ戻る</button>' +
         "</div>"
       );
     }
@@ -395,7 +411,21 @@
       recoveryOn = false;
       cleanUrl();
       // 決め終わった時点で もう入れている＝ログイン画面に戻さない
-      ok((r && r.data && r.data.user) || null);
+      var user = (r && r.data && r.data.user) || null;
+      if (!user && sb.auth.getUser) {
+        try {
+          var g = await sb.auth.getUser();
+          user = (g && g.data && g.data.user) || null;
+        } catch (e) {
+          user = null;
+        }
+      }
+      // 人が分からないまま 入れると 白い画面で止まる＝ログインの札へ戻して 字で言う
+      if (!user) {
+        expired();
+        return;
+      }
+      ok(user);
     }
 
     function bindCard() {
@@ -408,6 +438,11 @@
     }
     function bindReset() {
       $("btnSetPass").onclick = setNewPass;
+      $("btnResetBack").onclick = function () {
+        recoveryOn = false;
+        cleanUrl();
+        showLoginForm();
+      };
       $("loginNew").onkeydown = function (ev) {
         if (ev.key === "Enter") setNewPass();
       };
@@ -425,8 +460,16 @@
       bindReset();
       show();
     }
+    // 使えないリンク（鍵が無い）＝ログインの札を出して 訳を言う。出すかは boot が鍵の有無で決める
+    function expired() {
+      recoveryOn = false;
+      cleanUrl();
+      showLoginForm();
+      show();
+      err(EXPIRED);
+    }
 
-    if (isRecovery()) showResetForm();
+    if (isRecovery() && !linkError()) showResetForm();
     else showLoginForm();
     /* ★Supabase 側からの合図でも受ける★＝目印が消えても行き止まりにしない */
     try {
@@ -442,8 +485,21 @@
       /* 合図が無い版でも 目印で拾えるので止めない */
     }
 
-    return { show: show, hide: hide, error: err, el: ov, isRecovery: isRecovery };
+    return {
+      show: show,
+      hide: hide,
+      error: err,
+      el: ov,
+      isRecovery: isRecovery,
+      expired: expired,
+    };
   }
 
-  root.ExallyLogin = { mount: mount, friendly: friendly, isRecovery: isRecovery };
+  root.ExallyLogin = {
+    mount: mount,
+    friendly: friendly,
+    isRecovery: isRecovery,
+    linkError: linkError,
+    cleanUrl: cleanUrl,
+  };
 })(typeof window !== "undefined" ? window : this);

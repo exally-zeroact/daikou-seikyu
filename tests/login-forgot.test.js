@@ -259,3 +259,92 @@ describe("★見た目と 前からの動きを壊していないか（回帰）
     expect(loggedIn && loggedIn.email).toBe("a@b.com");
   });
 });
+
+// ★N6 2026-12-13 行き止まりを 作らない★（定め daikome_n6_pwreset_sadame v2・部品だけ／boot の 門は e2e の pwreset-n6）
+describe("★N6 使えない リンク・戻る道・人が 分からない時★", () => {
+  beforeEach(() => {
+    document.head.innerHTML = "";
+    document.body.innerHTML = "";
+  });
+  const EXPIRED = "このリンクは使えません（期限切れか使用済み）";
+
+  for (const [href, want] of [
+    ["/daikou-seikyu.html?pwreset=1#error=access_denied&error_code=otp_expired", true],
+    ["/daikou-seikyu.html?pwreset=1&error_code=otp_expired", true],
+    ["/daikou-seikyu.html?pwreset=1#error=access_denied", true],
+    ["/daikou-seikyu.html?pwreset=1", false],
+    ["/daikou-seikyu.html?pwreset=1#type=recovery&access_token=x", false],
+    ["/daikou-seikyu.html?myerror_code=1", false],
+  ]) {
+    it(`linkError() ${href} → ${want}`, () => {
+      setUrl(href);
+      expect(load().linkError()).toBe(want);
+    });
+  }
+
+  it("断られた リンク（目印つき）で 開いたら 再設定の 札は 出さず ログインの 札", () => {
+    setUrl("/daikou-seikyu.html?pwreset=1#error=access_denied&error_code=otp_expired");
+    mountWith({ app: "代行請求" }, makeSb({}));
+    expect(
+      $("loginNew"),
+      "★使えない リンクで 再設定の 札＝決めても 失敗して 行き止まり★"
+    ).toBeNull();
+    expect($("btnLogin")).not.toBeNull();
+  });
+
+  it("expired()＝ログインの 札＋訳の 字＋目印が 消える", () => {
+    setUrl("/daikou-seikyu.html?pwreset=1");
+    const { api, ov } = mountWith({ app: "代行請求" }, makeSb({}));
+    api.expired();
+    expect(ov.className).toContain("open");
+    expect($("loginNew")).toBeNull();
+    expect($("btnLogin")).not.toBeNull();
+    expect($("loginErr").textContent).toContain(EXPIRED);
+    expect(window.location.search).not.toContain("pwreset");
+  });
+
+  it("再設定の 札に［ログイン画面へ戻る］が 在り、押すと ログインの 札へ（目印も 消える）", () => {
+    setUrl("/daikou-seikyu.html?pwreset=1");
+    mountWith({ app: "代行請求" }, makeSb({}));
+    expect($("btnResetBack"), "★戻る 道が 無い＝行き止まり★").not.toBeNull();
+    $("btnResetBack").onclick();
+    expect($("loginNew")).toBeNull();
+    expect($("btnLogin")).not.toBeNull();
+    expect(window.location.search).not.toContain("pwreset");
+  });
+
+  it("決めたのに 人が 返らず getUser も 空＝入れない（白い画面に しない）・訳の 字", async () => {
+    setUrl("/daikou-seikyu.html?pwreset=1");
+    const sb = makeSb({ update: { data: { user: null } } });
+    sb.auth.getUser = () => Promise.resolve({ data: { user: null } });
+    let loggedIn = "まだ";
+    mountWith({ app: "代行請求" }, sb, (u) => {
+      loggedIn = u;
+    });
+    $("loginNew").value = "newpass1";
+    await clickAsync("btnSetPass");
+    expect(loggedIn, "★人が 分からないまま onLogin(null)★").toBe("まだ");
+    expect($("loginErr").textContent).toContain(EXPIRED);
+  });
+
+  it("決めたのに 人が 返らない時は getUser の 人で 入る", async () => {
+    setUrl("/daikou-seikyu.html?pwreset=1");
+    const sb = makeSb({ update: { data: { user: null } } });
+    sb.auth.getUser = () => Promise.resolve({ data: { user: { email: "g@b.com" } } });
+    let loggedIn = "まだ";
+    mountWith({ app: "代行請求" }, sb, (u) => {
+      loggedIn = u;
+    });
+    $("loginNew").value = "newpass1";
+    await clickAsync("btnSetPass");
+    expect(loggedIn && loggedIn.email).toBe("g@b.com");
+  });
+
+  it("friendly(): 鍵なし→使えない リンクの 字／同じ パスワード→違う物に", () => {
+    const L = load();
+    expect(L.friendly("Auth session missing!")).toContain(EXPIRED);
+    expect(L.friendly("New password should be different from the old password.")).toBe(
+      "前と違うパスワードにしてください"
+    );
+  });
+});

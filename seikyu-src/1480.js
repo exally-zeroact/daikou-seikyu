@@ -168,6 +168,24 @@
       async function boot() {
         var sess = await SB.auth.getSession();
         var session = sess && sess.data ? sess.data.session : null;
+        /* ★N6 2026-12-13 パスワード再設定のリンクで来た人★（定め daikome_n6_pwreset_sadame v2）
+           リンクは 先に 鍵を 作る＝そのまま 入れると 再設定の 窓が 開いた 直後に 閉じて 行き止まり。
+           決めるのは URL の 字でなく 鍵の 有無：
+           ・リンクが 断られた（期限切れ・使用済み）＋鍵あり＝印を 消して 普通に 入る（前の 鍵は 残る）
+           ・リンクが 断られた／印だけ＋鍵なし＝ログインの 札で 訳を 言う
+           ・正しい リンク＋鍵あり＝再設定の 窓だけ（決めたら 部品が onLogin で 入れる） */
+        if (ExallyLogin.isRecovery()) {
+          if (!(session && session.user)) {
+            ensureLogin().expired();
+            return;
+          }
+          if (ExallyLogin.linkError()) {
+            ExallyLogin.cleanUrl();
+          } else {
+            ensureLogin();
+            return;
+          }
+        }
         if (session && session.user) {
           onLoggedIn(session.user); // 既にログイン済み＝自動で入る
           try {
