@@ -268,7 +268,10 @@
         // ★手で 足した 車つきの 行★（TEGYOU v5.1）金額・日付・車を 変えた／戻した 時だけ、前と 今の 車×日の
         //   事務所の 手打ちの 請求書の 額を 外す。前の 車×日は 倉庫の 前の 値（kura）から（手元の 値は 使わない・X2）。
         //   戻した 行は 消えていた＝前の 車×日には 入っていなかった→前は 渡さない。
-        if (!dkGyou && (kaeta.金額 || kaeta.日付 || carKaeta || modoshita)) {
+        //   行き先を 変えて 駐車場代か 否かが 変わった 時も 呼ぶ（請求書の 額に 入る／入らないが 変わる・6番 2026-12-14）
+        var teChushaKaeta =
+          !!kura && _teChushaJi(kura.destination) !== _teChushaJi(ato && ato.行き先);
+        if (!dkGyou && (kaeta.金額 || kaeta.日付 || carKaeta || modoshita || teChushaKaeta)) {
           var teMae = modoshita ? null : _teKuraMae(kura);
           if (teMae || _teGyouKa(ato))
             _teGyouHazusu([id], teMae ? [teMae] : [], _teGyouKa(ato) ? [_teKagi(ato)] : []);

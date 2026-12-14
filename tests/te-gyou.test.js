@@ -74,12 +74,50 @@ function tsukuru({ rpc, tok = "t", kagiOk = true, matsu } = {}) {
   const names = Object.keys(env);
   const f = new Function(
     ...names,
-    src + "; return { _teGyouKa, _teKagi, _teKuraMae, _teGyouHazusu, _teGyouYomu };"
+    src + "; return { _teGyouKa, _teKagi, _teKuraMae, _teGyouHazusu, _teGyouYomu, _teChushaJi };"
   );
   const o = f(...names.map((n) => env[n]));
   return { ...o, kiroku, yobi };
 }
 const obi = (k) => Object.values(k);
+
+describe("駐車場代の 行（6番 2026-12-14・立替＝事務所の 請求書の 額に 入らない）", () => {
+  const { _teGyouKa, _teKuraMae, _teChushaJi } = tsukuru({ rpc: async () => ({}) });
+  it("行き先が 駐車場代 ちょうど（半角空白だけ 外す＝倉庫の btrim と 同じ）", () => {
+    expect(_teChushaJi("駐車場代")).toBe(true);
+    expect(_teChushaJi(" 駐車場代 ")).toBe(true);
+    expect(_teChushaJi("\u3000駐車場代")).toBe(false);
+    expect(_teChushaJi("駐車代")).toBe(false);
+    expect(_teChushaJi(null)).toBe(false);
+  });
+  it("駐車場代の 車つきの 行は 手の 行と しない＝足す・消す・戻すで 外さない", () => {
+    expect(_teGyouKa({ dk_car: "1466", 行き先: "駐車場代" })).toBe(false);
+    expect(_teGyouKa({ dk_car: "1466", 行き先: "博多駅" })).toBe(true);
+  });
+  it("前が 駐車場代の 行は 前の 車×日を 渡さない", () => {
+    expect(
+      _teKuraMae({ date: "2026-12-08", destination: "駐車場代", extra: { dk_car: "1466" } })
+    ).toBeNull();
+    expect(
+      _teKuraMae({ date: "2026-12-08", destination: "博多駅", extra: { dk_car: "1466" } })
+    ).toEqual({
+      car: "1466",
+      date: "2026-12-08",
+    });
+  });
+  it("保存は 行き先で 駐車場代か 否かが 変わった 時も 外しに 行く", () => {
+    const dir = path.join(ROOT, "seikyu-src");
+    const f = fs
+      .readdirSync(dir)
+      .filter((n) => /\.js$/.test(n))
+      .map((n) => fs.readFileSync(path.join(dir, n), "utf8"))
+      .join("\n");
+    expect(f).toMatch(/_teChushaJi\(kura\.destination\) !== _teChushaJi\(ato && ato\.行き先\)/);
+    expect(f).toMatch(
+      /kaeta\.金額 \|\| kaeta\.日付 \|\| carKaeta \|\| modoshita \|\| teChushaKaeta/
+    );
+  });
+});
 
 describe("手の 行の 見分け", () => {
   const { _teGyouKa, _teKuraMae } = tsukuru({ rpc: async () => ({}) });
@@ -214,7 +252,9 @@ describe("呼ぶ 所 3つ（足す・直す・消す）", () => {
     const yobu = s.indexOf("_teGyouHazusu(");
     expect(upd).toBeGreaterThan(-1);
     expect(yobu).toBeGreaterThan(upd);
-    expect(s).toContain("if (!dkGyou && (kaeta.金額 || kaeta.日付 || carKaeta || modoshita))");
+    expect(s).toContain(
+      "if (!dkGyou && (kaeta.金額 || kaeta.日付 || carKaeta || modoshita || teChushaKaeta))"
+    ); // 6番 駐車場代か否かの変化も
     expect(s).toContain("var teMae = modoshita ? null : _teKuraMae(kura);");
   });
   it("消す：消した 後・消す 前の 姿で 手の 行か 決める", () => {

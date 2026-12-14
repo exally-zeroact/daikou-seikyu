@@ -12266,7 +12266,10 @@
         // ★手で 足した 車つきの 行★（TEGYOU v5.1）金額・日付・車を 変えた／戻した 時だけ、前と 今の 車×日の
         //   事務所の 手打ちの 請求書の 額を 外す。前の 車×日は 倉庫の 前の 値（kura）から（手元の 値は 使わない・X2）。
         //   戻した 行は 消えていた＝前の 車×日には 入っていなかった→前は 渡さない。
-        if (!dkGyou && (kaeta.金額 || kaeta.日付 || carKaeta || modoshita)) {
+        //   行き先を 変えて 駐車場代か 否かが 変わった 時も 呼ぶ（請求書の 額に 入る／入らないが 変わる・6番 2026-12-14）
+        var teChushaKaeta =
+          !!kura && _teChushaJi(kura.destination) !== _teChushaJi(ato && ato.行き先);
+        if (!dkGyou && (kaeta.金額 || kaeta.日付 || carKaeta || modoshita || teChushaKaeta)) {
           var teMae = modoshita ? null : _teKuraMae(kura);
           if (teMae || _teGyouKa(ato))
             _teGyouHazusu([id], teMae ? [teMae] : [], _teGyouKa(ato) ? [_teKagi(ato)] : []);
@@ -12673,12 +12676,19 @@
       //   ★黙らない★ 失敗は 全部 1つの 受け口（_teGyouKotae）で 読み、一覧の 頭に 1回の 呼びにつき 帯 1本
       //   （行の id に 結ばない＝行を 消しても 帯は 残る・読み込み直しても 残る・× で 閉じる）。
       var TE_GYOU_MATSU_MS = 20000;
+      // ★駐車場代の 行か★（6番 2026-12-14・倉庫の daikome.dk_chusha と 同じ 決まり）
+      //   司さん「建て替えて客に後から請求するから売上から引く必要はないやろ」＝立替＝事務所の 請求書の 額に 入らない。
+      //   行き先が「駐車場代」ちょうど（前後の ★半角空白だけ★ 外す＝PG の btrim と 同じ。JS の trim は 全角も 外すので 使わない）
+      function _teChushaJi(dest) {
+        return String(dest == null ? "" : dest).replace(/^ +| +$/g, "") === "駐車場代";
+      }
       function _teGyouKa(row) {
         return !!(
           row &&
           !row.dk_source &&
           !row.dk_ref &&
-          String(row.dk_car == null ? "" : row.dk_car).trim() !== ""
+          String(row.dk_car == null ? "" : row.dk_car).trim() !== "" &&
+          !_teChushaJi(row.行き先) // 駐車場代の 行は 請求書の 額に 入らない＝外さない（6番）
         );
       }
       // 帯に 出す 車×日（倉庫の 値 または 手元の 行）
@@ -12692,6 +12702,7 @@
       function _teKuraMae(kura) {
         var ex = kura && kura.extra && typeof kura.extra === "object" ? kura.extra : {};
         if (ex.dk_source || ex.dk_ref) return null;
+        if (_teChushaJi(kura.destination)) return null; // 前が 駐車場代＝前の 車×日の 請求書の 額に 入っていなかった（6番）
         var car = String(ex.dk_car == null ? "" : ex.dk_car).trim();
         var date = String(kura.date || "").slice(0, 10);
         if (!car || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;

@@ -1,3 +1,17 @@
+      function renderMaster() {
+        refreshCompanySelects();
+        var box = document.getElementById("masterBody");
+        var names = Object.keys(MASTER).filter(function (n) {
+          return MASTER[n].account_id === CURRENT_ACCOUNT;
+        });
+        box.innerHTML = names
+          .map(function (co) {
+            return masterCardHTML(co);
+          })
+          .join("");
+        attachSwipeHandlers();
+        attachDndTouch();
+      }
       // タッチ並べ替え（Exallyのseikyusyo/mitsumoriyoと同じ方式：取っ手touchstart→指の下の項目を
       // ハイライト→touchendでその位置に差し込む）。HTML5 draggableはPCのみ動くのでスマホ用にこれを併設。
       // タッチ並べ替え（Exally給料明細 kyuuryoumeisai と同じ「見せ方」に統一）：
