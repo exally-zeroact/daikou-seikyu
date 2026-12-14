@@ -1,3 +1,32 @@
+      // 車を付ける／外す（付けるのは dk_car・dk_car_no だけ＝dk_ref・dk_source は入れない
+      //   ＝事務所へ金額を戻す道 MeisaiEngine.utils.shouldPushFare に乗せない）
+      function kurumaWoTsukeru(row, idx) {
+        var f = KURUMA_FUDA[idx];
+        delete row.dk_car;
+        delete row.dk_car_no;
+        if (!f) return;
+        row.dk_car = f.label;
+        if (f.no != null) row.dk_car_no = f.no;
+      }
+      function kurumaOptsHtml(nowLabel) {
+        var hit = -1;
+        var html = KURUMA_FUDA.map(function (f, i) {
+          if (f.label === nowLabel) hit = i;
+          return (
+            '<option value="' +
+            i +
+            '"' +
+            (f.label === nowLabel ? " selected" : "") +
+            ">" +
+            esc(f.label) +
+            "</option>"
+          );
+        }).join("");
+        // 今付いている札が 一覧に無い（名前を変えた等）＝そのまま残せる様に 先頭に置く
+        var keep =
+          nowLabel && hit < 0 ? '<option value="keep" selected>' + esc(nowLabel) + "</option>" : "";
+        return '<option value="">（車なし）</option>' + keep + html;
+      }
       async function loadAllCloud() {
         YOMENAI = { issuer: true, invoices: true, invoice_no: true, payments: true };
         DB = [];
@@ -240,25 +269,3 @@
           if (btn) btn.disabled = false;
         }
       }
-      function yomuCopy(id) {
-        var el = document.getElementById(id);
-        if (!el || !el.value) return;
-        function done() {
-          toast("コピーしました");
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText)
-          navigator.clipboard.writeText(el.value).then(done, function () {
-            el.select();
-            toast("選んだ字を長押しでコピーしてください");
-          });
-        else {
-          el.select();
-          toast("選んだ字を長押しでコピーしてください");
-        }
-      }
-
-      /* ===================================================================
-      Excel連携ファイル(.xlsx)生成 ─ ボタン1個で「4シート入りExcel」を作って落とす。
-      SheetJSで静的xlsx（全端末で確実に開ける）。明細/入金/集計/会社の4シート。
-      最新化＝もう一度ボタンを押す。PCで自動更新したい人は「上級者向けURL」を使う。
-      =================================================================== */

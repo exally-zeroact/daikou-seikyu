@@ -1,3 +1,25 @@
+      function yomuCopy(id) {
+        var el = document.getElementById(id);
+        if (!el || !el.value) return;
+        function done() {
+          toast("コピーしました");
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText)
+          navigator.clipboard.writeText(el.value).then(done, function () {
+            el.select();
+            toast("選んだ字を長押しでコピーしてください");
+          });
+        else {
+          el.select();
+          toast("選んだ字を長押しでコピーしてください");
+        }
+      }
+
+      /* ===================================================================
+      Excel連携ファイル(.xlsx)生成 ─ ボタン1個で「4シート入りExcel」を作って落とす。
+      SheetJSで静的xlsx（全端末で確実に開ける）。明細/入金/集計/会社の4シート。
+      最新化＝もう一度ボタンを押す。PCで自動更新したい人は「上級者向けURL」を使う。
+      =================================================================== */
       function _exlMeisaiAoa() {
         var cols = ["会社名", "日付", "行き先", "金額", "備考", "距離", "人数", "名前"];
         var nums = { 金額: 1, 距離: 1, 人数: 1 };

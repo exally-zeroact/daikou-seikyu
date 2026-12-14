@@ -67,11 +67,19 @@ async function open(page, opts) {
       };
       localStorage.setItem("__fake_supa_db__", JSON.stringify(db));
     });
+  if (o.m1car)
+    await page.addInitScript(() => {
+      // 手で入れた行（m1）に もう 車が 付いている（後で その車を 消した）
+      const db = JSON.parse(localStorage.getItem("__fake_supa_db__"));
+      db.tables.meisai[1].extra = { dk_car: "4987", dk_car_no: 2 };
+      localStorage.setItem("__fake_supa_db__", JSON.stringify(db));
+    });
   await page.addInitScript(
-    ({ labels, fail }) => {
+    ({ labels, fail, kesu, kesuFail }) => {
       const sb = window.__EXALLY_FAKE_SB__;
       const from0 = sb.from;
       window.__DK_LABEL_YOMI__ = [];
+      window.__DK_KESU_YOMI__ = [];
       window.__MEISAI_OKURI__ = [];
       sb.from = function (table) {
         if (table === "dk_device_labels") {
@@ -82,6 +90,24 @@ async function open(page, opts) {
                 fail
                   ? { data: null, error: { message: "Failed to fetch" } }
                   : { data: JSON.parse(JSON.stringify(labels)), error: null }
+              );
+              const q = {
+                eq: () => q,
+                order: () => q,
+                then: (a, b) => p.then(a, b),
+              };
+              return q;
+            },
+          };
+        }
+        if (table === "dk_kuruma_kesu_mado") {
+          return {
+            select(cols) {
+              window.__DK_KESU_YOMI__.push(cols);
+              const p = Promise.resolve(
+                kesuFail
+                  ? { data: null, error: { message: "Failed to fetch" } }
+                  : { data: JSON.parse(JSON.stringify(kesu)), error: null }
               );
               const q = {
                 eq: () => q,
@@ -114,7 +140,7 @@ async function open(page, opts) {
         return t;
       };
     },
-    { labels: o.labels || LABELS, fail: !!o.fail }
+    { labels: o.labels || LABELS, fail: !!o.fail, kesu: o.kesu || [], kesuFail: !!o.kesuFail }
   );
   await page.goto("/daikou-seikyu.html", { waitUntil: "load" });
   await expect(page.locator("#scr-input")).toBeVisible({ timeout: 30000 });
@@ -285,4 +311,53 @@ test("★事務所から来た行は 直す画面に車の欄を出さない（�
   await page.evaluate(() => openEdit("m1"));
   await page.waitForTimeout(300);
   await expect(page.locator("#modalBody select.ed-car")).toHaveCount(1);
+});
+
+// ★消した車は 選べない★ 2026-12-14（コンサル 12-14：本番で 12-04 に 消した車が 12-09 に 手の行へ 付いた）
+test("★事務所で消した車は 入力・直す画面の 選びに 出ない★", async ({ page }) => {
+  const soto = await open(page, { kesu: [{ company_id: "k1", device_id: "d2" }] });
+  const kesuYomi = await page.evaluate(() => window.__DK_KESU_YOMI__);
+  expect(kesuYomi.length, "★消した印を 読んでいない★").toBeGreaterThan(0);
+  const sel = page.locator("#entryBody select.entry-car");
+  await expect(sel, "★車の欄が出ていない（残りの車まで 消えた）★").toHaveCount(1);
+  const opts = await sel.locator("option").allTextContents();
+  expect(
+    opts.map((s) => s.trim()),
+    "★消した車 4987 が 選べる★"
+  ).toEqual(["（車なし）", "1466"]);
+  await nav(page, "list");
+  await page.evaluate(() => openEdit("m1"));
+  await page.waitForTimeout(300);
+  const ed = page.locator("#modalBody select.ed-car");
+  await expect(ed).toHaveCount(1);
+  const eo = await ed.locator("option").allTextContents();
+  expect(eo.map((s) => s.trim())).toEqual(["（車なし）", "1466"]);
+  expect(soto, "★倉庫へ通信が出た★").toEqual([]);
+  expect(page.__errs, "★画面の実行時エラー★").toEqual([]);
+});
+
+test("★もう 消した車が 付いている行は そのまま 残す（直す画面で 選ばれたまま）★", async ({
+  page,
+}) => {
+  await open(page, { kesu: [{ company_id: "k1", device_id: "d2" }], m1car: true });
+  await nav(page, "list");
+  await page.evaluate(() => openEdit("m1"));
+  await page.waitForTimeout(300);
+  const ed = page.locator("#modalBody select.ed-car");
+  await expect(ed).toHaveCount(1);
+  const eo = await ed.locator("option").allTextContents();
+  expect(
+    eo.map((s) => s.trim()),
+    "★付いている 4987 が 落ちた★"
+  ).toEqual(["（車なし）", "4987", "1466"]);
+  expect(await ed.inputValue(), "★付いている車が 選ばれていない★").toBe("keep");
+  expect(page.__errs, "★画面の実行時エラー★").toEqual([]);
+});
+
+test("★消した印が 読めない時は 車の欄を出さない★", async ({ page }) => {
+  await open(page, { kesuFail: true });
+  const kesuYomi = await page.evaluate(() => window.__DK_KESU_YOMI__);
+  expect(kesuYomi.length, "★消した印を 読みに行っていない★").toBeGreaterThan(0);
+  await expect(page.locator("#entryBody .entry-inp.num")).toHaveCount(1);
+  await expect(page.locator("#entryBody select.entry-car")).toHaveCount(0);
 });

@@ -75,6 +75,11 @@
       //     ・読めない（落ちた・権限が無い）／0件
       //     ・会社が2つ以上 読めた＝どの会社の車か ここでは決められない
       //   ★失敗しても 読み込みは止めない★（車が付けられないだけ＝今まで通り）
+      //   ★消した車は 選べない★ 2026-12-14（コンサル 12-14・司さん「消した車がまだ出る」）
+      //     事務所で［消す］を押した車（public の dk_kuruma_kesu_mado：company_id・device_id）の札は 一覧に出さない。
+      //     ・印が 読めない ＝ 欄を出さない（消した車を 黙って 選ばせない）
+      //     ・もう その車が 付いている行は そのまま 残す（kurumaOptsHtml の keep の 道）＝お金は 変わらない
+      //     ・直しの 履歴の「誰」（TANMATSU_NA）は 消した車も 引けるまま
       var KURUMA_FUDA = []; // [{label, no}]（並び順）。空＝欄を出さない
       async function yomuKurumaFuda() {
         KURUMA_FUDA = [];
@@ -88,6 +93,14 @@
             r = await SB.from("dk_device_labels").select("company_id, device_id, label");
           }
           if (r.error || !Array.isArray(r.data)) return;
+          var kesu = await SB.from("dk_kuruma_kesu_mado").select("company_id, device_id");
+          var kesuOk = !!kesu && !kesu.error && Array.isArray(kesu.data);
+          var keshita = {};
+          if (kesuOk)
+            kesu.data.forEach(function (x) {
+              if (x && x.device_id != null)
+                keshita[String(x.company_id) + "|" + String(x.device_id)] = 1;
+            });
           var kaisha = {};
           var list = [];
           r.data.forEach(function (x) {
@@ -95,10 +108,12 @@
             if (!lb) return;
             if (x.device_id != null) TANMATSU_NA[String(x.device_id)] = lb; // 直しの 履歴の「誰」（⑦）
             kaisha[String(x.company_id)] = 1;
+            if (keshita[String(x.company_id) + "|" + String(x.device_id)]) return; // 消した車
             var n = Number(x.sort_order);
             list.push({ label: lb, no: isFinite(n) && n > 0 ? n : null });
           });
           if (Object.keys(kaisha).length !== 1) return; // 0件・会社が2つ以上 ＝出さない
+          if (!kesuOk) return; // 消した印が 読めない ＝出さない
           list.sort(function (a, b) {
             return (a.no || 9999) - (b.no || 9999) || a.label.localeCompare(b.label);
           });
@@ -233,33 +248,4 @@
             .join("") +
           "</div>"
         );
-      }
-      // 車を付ける／外す（付けるのは dk_car・dk_car_no だけ＝dk_ref・dk_source は入れない
-      //   ＝事務所へ金額を戻す道 MeisaiEngine.utils.shouldPushFare に乗せない）
-      function kurumaWoTsukeru(row, idx) {
-        var f = KURUMA_FUDA[idx];
-        delete row.dk_car;
-        delete row.dk_car_no;
-        if (!f) return;
-        row.dk_car = f.label;
-        if (f.no != null) row.dk_car_no = f.no;
-      }
-      function kurumaOptsHtml(nowLabel) {
-        var hit = -1;
-        var html = KURUMA_FUDA.map(function (f, i) {
-          if (f.label === nowLabel) hit = i;
-          return (
-            '<option value="' +
-            i +
-            '"' +
-            (f.label === nowLabel ? " selected" : "") +
-            ">" +
-            esc(f.label) +
-            "</option>"
-          );
-        }).join("");
-        // 今付いている札が 一覧に無い（名前を変えた等）＝そのまま残せる様に 先頭に置く
-        var keep =
-          nowLabel && hit < 0 ? '<option value="keep" selected>' + esc(nowLabel) + "</option>" : "";
-        return '<option value="">（車なし）</option>' + keep + html;
       }
