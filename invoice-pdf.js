@@ -687,6 +687,12 @@
           align: "right",
         });
       }
+      // ★うち駐車場代★ 2026-12-14 6番 6c：合計の すぐ下に 1行（0円なら 出さない・合計と 税は 変えない）
+      if (_t.chusha) {
+        sy -= _g(15);
+        T(page, font, _L.うち駐車場代, bx + 10, sy, 8.5, { color: MUTED });
+        T(page, font, yen(_t.chusha), rx - 10, sy, 8.5, { color: TEXT, align: "right" });
+      }
       // ★繰越（会社が「使う」を選んだ時だけ）★ 出せない物は 0円と書かず 理由を出す
       if (iss && iss.carry) {
         var _c = iss.carry;
@@ -854,7 +860,7 @@
         var _footTop = 78 + Math.max(_issH, _logoH, 20); // フッター(自社情報/ロゴ)の上端
         var _tfsS = _scaleOf("totals");
         var _totalsH =
-          _tfsS * (64 + (iss && iss.carry ? 90 : 0)) +
+          _tfsS * (64 + (iss && iss.carry ? 90 : 0) + (totalsOf(rows, iss).chusha ? 15 : 0)) +
           (noteN ? _tfsS * 13 + noteN * _tfsS * 12 : 0); // 小計〜合計(＋内訳)の概算高さ
         drawTotals(page, Math.max(tableBottom - 18, _footTop + _totalsH));
       } else {
@@ -1128,6 +1134,8 @@
       line(page, boxX, sy + 3, RX, sy + 3, GREY, 0.5);
       sy -= 2;
       totRow(_Lc.合計, yen(_tc.goukei), true);
+      // ★うち駐車場代★ 2026-12-14 6番 6c：合計の すぐ下に 1行（0円なら 出さない）
+      if (_tc.chusha) totRow(_Lc.うち駐車場代, yen(_tc.chusha));
       // ★繰越（会社が「使う」を選んだ時だけ）★ 出せない物は 0円と書かず 理由を出す
       if (iss && iss.carry) {
         var c = iss.carry;

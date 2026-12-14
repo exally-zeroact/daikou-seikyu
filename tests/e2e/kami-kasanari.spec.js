@@ -40,7 +40,8 @@ const TYPES = [
   { key: "classic_diag_plain", pdfDesign: "classic", headerStyle: "A", logoMode: "hide" },
   { key: "classic_center", pdfDesign: "classic", headerStyle: "B", logoMode: "hide" },
 ];
-const CONDS = ["標準", "期限と番号", "ロゴ最大", "繰越", "内訳3つ", "全部"];
+// ★駐車場代★ 2026-12-14 6番 6c：合計の 下に「うち駐車場代」が 1行 増える＝塊が 伸びても 重ならないか
+const CONDS = ["標準", "期限と番号", "ロゴ最大", "繰越", "内訳3つ", "駐車場代", "全部"];
 const NS = [4, 10, 15, 20, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 40];
 
 const RUN = async ({ type, conds, ns }) => {
@@ -115,7 +116,7 @@ const RUN = async ({ type, conds, ns }) => {
         rows.push({
           会社名: "X",
           日付: "2026-08-" + String((i % 28) + 1).padStart(2, "0"),
-          行き先: "本社〜北浜〜曽根崎",
+          行き先: (all || cond === "駐車場代") && i < 2 ? "駐車場代" : "本社〜北浜〜曽根崎",
           金額: 6600 + i,
           備考: GROUPS[i % 3],
         });

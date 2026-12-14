@@ -148,9 +148,24 @@
   }
   var SASHIHIKI_JI = "▲の額は次回のご請求から差し引きます";
 
+  /* ★駐車場代（立替）の 行★ 2026-12-14 6番 6c（司さん 12-14「立て替えて客に後から請求する」）
+     行き先が「駐車場代」ちょうど（前後の ★半角空白だけ★ 外す＝倉庫の daikome.dk_chusha の btrim と 同じ）
+     かつ ダイコメ発（dk_source / dk_ref）でない 行。合計・税は 変えない＝合計の 下に「うち」で 見せるだけ */
+  function chushaKa(r) {
+    return !!(
+      r &&
+      !r.dk_source &&
+      !r.dk_ref &&
+      String(r.行き先 == null ? "" : r.行き先).replace(/^ +| +$/g, "") === "駐車場代"
+    );
+  }
   function invoiceTotals(rows, iss) {
     var grand = (rows || []).reduce(function (t, r) {
       return t + (Number(r && r.金額) || 0);
+    }, 0);
+    // うち駐車場代＝その 行の 額の 足し算 そのまま（税を 掛けて 丸めない＝明細の 額と 字が 合う）
+    var chusha = (rows || []).reduce(function (t, r) {
+      return t + (chushaKa(r) ? Number(r.金額) || 0 : 0);
     }, 0);
     // ★言い方は1つ★：会社マスタに入っている値（"外税"）をそのまま見る。
     //   別の綴り（"soto"等）を足すと、書く側と読む側で語彙がずれて必ず事故る。
@@ -164,6 +179,7 @@
       goukei: soto ? grand + tax : grand, // 合計
       soto: soto,
       rate: TAX_RATE, // ★文言はこの数から組み立てる★
+      chusha: chusha, // うち駐車場代（0 なら 紙に 出さない）
     };
   }
 
@@ -185,6 +201,8 @@
       ご入金額: "ご入金額",
       繰越金額: "繰越金額",
       今回ご請求額: "今回ご請求額",
+      // 外税の 会社は 明細が 税抜＝駐車場代の 額も 税抜の 字（合計は 税込）
+      うち駐車場代: soto ? "うち駐車場代（税抜）" : "うち駐車場代",
     };
     var L = (m && m.labels) || {};
     Object.keys(kihon).forEach(function (k) {
@@ -725,6 +743,7 @@
     sankakuYen: sankakuYen, // ★繰越の 額の 字（▲）も ここだけ★
     SASHIHIKI_JI: SASHIHIKI_JI,
     totalsLabels: totalsLabels, // ★合計欄の言葉もここだけ★
+    chushaKa: chushaKa, // ★駐車場代（立替）の 行か も ここだけ★
     TAX_RATE: TAX_RATE,
     listInvoices: listInvoices,
     utils: {

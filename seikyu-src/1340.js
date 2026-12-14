@@ -153,6 +153,10 @@
                     "</div></div>" +
                     '<div class="li-amt">' +
                     yen(r.金額 || 0) +
+                    // ★駐車場代（立替）の 印★ 2026-12-14 6番 6c：画面の 一覧だけ（客の 書類の 字は 変えない）
+                    (MeisaiEngine.chushaKa(r)
+                      ? '<span class="naoshi-fuda" data-chusha="1">立替</span>'
+                      : "") +
                     naoshiFudaHtml(_nl) +
                     "</div></div></div></div>"
                   );

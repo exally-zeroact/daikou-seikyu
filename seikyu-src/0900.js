@@ -224,6 +224,9 @@
           if (m.withholding) extraFooter += 2;
           if (m.carryover) extraFooter += 3 + (_crUe && _crUe.seikyuGaku < 0 ? 1 : 0); // ▲の 説明の 1行
           if (m.taxRates) extraFooter += 2;
+          // ★うち駐車場代★ 2026-12-14 6番 6c：合計の 下に 1行 増える＝明細の 枠を 1つ 減らす
+          var _chushaX = MeisaiEngine.invoiceTotals(allRows, { taxMode: m.taxMode }).chusha;
+          if (_chushaX) extraFooter += 1;
           if (headerStyle === "A") extraFooter += 4; // 対角ヘッダーは天マージン等で上部が高い
           PER = Math.max(12, 28 - extraFooter);
           var pageCount = Math.max(1, Math.ceil(allRows.length / PER));
@@ -620,6 +623,12 @@
               tot.push({ l: _eL.消費税, v: pTax });
               tot.push({ l: _eL.合計, v: baseGoukei, big: 1, line: 1 });
             }
+            // ★うち駐車場代★ 2026-12-14 6番 6c：合計の すぐ下に 1行（0円なら 出さない・紙と 同じ 字と 額）
+            if (_chushaX)
+              tot.push({
+                l: MeisaiEngine.totalsLabels(m, { taxMode: m.taxMode }).うち駐車場代,
+                v: _chushaX,
+              });
             // 源泉徴収（個人宛）：税抜×10.21%を差引いてお振込金額
             if (m.withholding) {
               var taxBase = isSoto ? grand : Math.round(grand / 1.1);
