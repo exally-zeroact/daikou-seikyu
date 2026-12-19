@@ -236,6 +236,7 @@
           btn.textContent = "作成中…";
         }
         var url = null;
+        _hakkoChu += 1; // ★YOMINAOSHI★ 出す 流れの 間は 戻りの 読み直しで DB を 替えない（finally で 戻す）
         try {
           // ★出す 前の 見張り★（確認の 紙も 本物の 番号が 刷られ 送れる＝同じ 見張りを 通す・対立役 v1 止5）
           if (!(await yomiNaoshiMon(month, co, "請求書の 確認"))) return;
@@ -279,5 +280,7 @@
             btn.disabled = false;
             btn.textContent = old;
           }
+          _hakkoChu -= 1;
+          setTimeout(_ynMachiTokeru, 0);
         }
       }

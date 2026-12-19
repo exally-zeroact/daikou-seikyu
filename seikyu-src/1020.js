@@ -137,6 +137,7 @@
           btn.textContent = "PDF作成中…";
         }
         if (window.PdfOkuru) PdfOkuru.kesu(); // 前の 紙の「送る・印刷する」の 帯を 残さない
+        _hakkoChu += 1; // ★YOMINAOSHI★ 出す 流れの 間は 戻りの 読み直しで DB を 替えない（finally で 戻す）
         try {
           var r = await _buildInvoiceBytes();
           if (!r) return;
@@ -223,6 +224,8 @@
             btn.disabled = false;
             btn.textContent = old;
           }
+          _hakkoChu -= 1;
+          setTimeout(_ynMachiTokeru, 0);
         }
       }
       // スマホ・タブレット・ホーム画面の アプリ＝保存の 道（新しい 窓は 戻れなく なる 端末が 在る）

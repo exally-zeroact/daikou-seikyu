@@ -1,3 +1,89 @@
+      function openEdit(id) {
+        var r = DB.filter(function (x) {
+          return x.id === id;
+        })[0];
+        if (!r) return;
+        var m = MASTER[r.会社名];
+        // 編集はその会社のitems（無ければ全列）を表示
+        var keys =
+          m && m.items
+            ? m.items.slice()
+            : FIELD_DEFS.map(function (f) {
+                return f.key;
+              });
+        document.getElementById("modalTitle").textContent = "明細を編集";
+        var fields = keys
+          .map(function (k) {
+            var def = FIELD_DEFS.filter(function (f) {
+              return f.key === k;
+            })[0];
+            var t = def ? def.type : "text";
+            var val = esc(r[k]);
+            // ★距離だけ小数を打てるようにする (2026-08-05)★
+            //   ダイコメのメーターが 5.36km と実測どおり入れてくるようになった。
+            //   数の欄は今まで [^0-9] を全部消していたので、★距離を打ち直すと
+            //   5.36 → 536 になっていた★。金額・人数は今までどおり整数のみ。
+            var _dec = k === "距離";
+            var inp =
+              t === "date"
+                ? '<input class="finput" type="date" id="ed_' + k + '" value="' + val + '">'
+                : t === "number"
+                  ? '<input class="finput fnum" inputmode="' +
+                    (_dec ? "decimal" : "numeric") +
+                    '" ' +
+                    NOFILL +
+                    ' oninput="this.value=this.value.replace(' +
+                    (_dec ? "/[^0-9.]/g" : "/[^0-9]/g") +
+                    ",'')\" id=\"ed_" +
+                    k +
+                    '" value="' +
+                    val +
+                    '">'
+                  : '<input class="finput" ' + NOFILL + ' id="ed_' + k + '" value="' + val + '">';
+            return '<div class="frow"><div class="flabel">' + esc(k) + "</div>" + inp + "</div>";
+          })
+          .join("");
+        // ★車（任意）★ 2026-10-23＝手で入れた行だけ・札が読めた時だけ。
+        //   事務所から来た行（dk_source・dk_ref が在る）の車は 事務所の札が正本＝ここでは変えない。
+        if (KURUMA_FUDA.length && !r.dk_source && !r.dk_ref)
+          fields +=
+            '<div class="frow"><div class="flabel">車</div>' +
+            '<select class="finput ed-car" id="ed__car">' +
+            kurumaOptsHtml(r.dk_car || "") +
+            "</select></div>";
+        // ★2026-08-25 直し★：2026-08-21 に「（idで特定）」の見出しを消した時、
+        //   ★代入が `= "";` で終わってしまい、後ろの連結が誰にも渡らない ただの式★ になっていた。
+        //   ＝ 一覧から1件 押すと ★「明細を編集」と「閉じる」だけの空の画面★ が出る＝直せない。
+        //   構文は正しいので lint も試験も緑のまま通っていた。
+        //   見張り: tests/dead-expression.test.js（誰にも渡らない式が1件でも在れば赤）
+        // ★0円と 決める 印の 欄★ 2026-11-04（前の 版で 空を 0 に された メーター行は 0 と 打っても 印が 付かない・本番前の 対立役 注1）
+        //   出すのは メーターの 行で 額が 0 で メーターの 料金（dk_meter_yen）も 無い 時 だけ
+        var zeroKimeHtml = "";
+        if (
+          (r.dk_source || r.dk_ref) &&
+          Number(r.金額) === 0 &&
+          r.金額 !== "" &&
+          (r.dk_meter_yen === "" || r.dk_meter_yen == null)
+        )
+          zeroKimeHtml =
+            '<label class="ai-kakunin"><input type="checkbox" id="ed__zero0"' +
+            (r.ryokin_0_kimeta === true ? " checked" : "") +
+            "> この乗車は 0円（料金なし）で 決める</label>";
+        document.getElementById("modalBody").innerHTML =
+          /* ★中の言葉(id)は客に見せない★ 2026-08-21 */
+          fields +
+          zeroKimeHtml +
+          naoshiIchiranHtml(NAOSHI.meisai[String(r.id)]) +
+          '<div style="display:flex;gap:8px;margin-top:14px;">' +
+          '<button class="btn btn-danger btn-sm" style="flex:1;" onclick="deleteRow(\'' +
+          r.id +
+          "')\">削除</button>" +
+          '<button class="btn btn-primary btn-sm" style="flex:2;" onclick="saveEdit(\'' +
+          r.id +
+          "')\">保存</button></div>";
+        _edMotoKiroku(r.id, keys);
+        openModal();
+      }
       // ★欄ごとの 最後勝ち★ 2026-11-18 司さん「最後に触った方が優先やないんか」「やれ」（10-21 の 決め＝直しでも 消しでも 最後の 方）
       //   保存は「この 画面で 開いてから 客が 変えた 欄」だけを 書く。変えていない 欄は 倉庫の 今の 値の まま
       //   （別の 画面＝事務所の 入力・別の 端末が 後から 直した 額・名前・会社名を 古い 値で 潰さない）。
@@ -70,6 +156,7 @@
           await _saveEditHontai(id, shirushi);
         } finally {
           if (_saveEditChu[id] === shirushi) delete _saveEditChu[id];
+          setTimeout(_ynMachiTokeru, 0); // ★YOMINAOSHI★ 保存中に 待たせた 読み直し
         }
       }
       async function _saveEditHontai(id, shirushi) {

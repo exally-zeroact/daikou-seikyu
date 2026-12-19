@@ -4,6 +4,7 @@
       }
       function closeModal() {
         document.getElementById("modalOv").classList.remove("open");
+        setTimeout(_ynMachiTokeru, 0); // ★YOMINAOSHI★ 窓の 間に 待たせた 読み直し
       }
 
       /* ===================================================================

@@ -83,6 +83,7 @@
         document.getElementById("loadOverlay").classList.remove("on");
       }
       async function startApp() {
+        _appReady = false; // ★YOMINAOSHI★ 読み込みが 通るまで 戻りの 読み直しを しない
         showLoad("クラウドから読み込み中…");
         var ok;
         try {
@@ -95,6 +96,8 @@
           return;
         }
         hideLoad();
+        _appReady = true;
+        _ynHajime = Date.now(); // 読んだ ばかり＝5秒は 読み直さない
         // ★読めなかった 物が 在れば 最初に 知らせる★（請求書・入金・自社情報の 保存は 止まる）
         if (yomenaiNo().length)
           toast(yomenaiBun(yomenaiNo(), "請求書の 作成と 入金・自社情報の 保存"));

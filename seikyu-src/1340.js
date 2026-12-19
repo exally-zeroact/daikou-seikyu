@@ -1,3 +1,149 @@
+      // ★YOMINAOSHI★ 2026-12-19 画面に 戻ったら 明細を 倉庫から 読み直す（紙 reports/seikyu_yominaoshi_v2.md）
+      //   事務所が 12/18 の 行を 1900→1800 に 直したのに、開いた ままの 画面は 1900 の ままだった
+      //   （読むのは ログインと 請求書を 出す 前だけ）。
+      //   ★出す 流れ・開いた 窓・編集の 保存の 間は DB を 替えない★（出す 前の 見張りの 前後が 同じに なる・
+      //   窓の「別の 画面で 直されて いました」と［全額］が 古い 額の 窓と ずれる＝設計前 対立役 止1〜4）。
+      //   替えられ なかった 分は 流れの 終わり・窓を 閉じた 時・3秒後に 読む（止7）。
+      var _appReady = false; // startApp の 読み込みが 通った 後だけ 真
+      var _hakkoChu = 0; // 請求書を 出す 流れの 中（exportInvoicePDF・previewInvoiceFromPay）
+      var _ynMachi = false; // 待たせた 読み直しが 在る
+      var _ynHajime = 0; // 前の 読み直しの 始め
+      var _ynHashiri = false;
+      var _ynGen = 0;
+      var _ynYomenai = false; // 読めないを 知らせた（続く 間は 1回）
+      var _ynSaiTm = null;
+      function _ynHokaChu() {
+        var ov = document.getElementById("modalOv");
+        return (
+          _hakkoChu > 0 ||
+          !!(ov && ov.classList.contains("open")) ||
+          Object.keys(_saveEditChu).length > 0
+        );
+      }
+      function _ynSig() {
+        return meisaiZureList(DB)
+          .map(function (x) {
+            return x.id + "\u0001" + x.sig;
+          })
+          .join("\u0002");
+      }
+      // ★他の 知らせ（保存の「別の 画面で 直されて いました」等）を 上書き しない★＝消えてから 出す
+      function _ynShirase(msg, ms, n) {
+        var t = document.getElementById("toast");
+        if (t && t.classList.contains("show") && (n || 0) < 20) {
+          setTimeout(function () {
+            _ynShirase(msg, ms, (n || 0) + 1);
+          }, 800);
+          return;
+        }
+        toast(msg, ms);
+      }
+      function _ynMachiTokeru() {
+        if (_ynMachi && !_ynHokaChu()) yominaoshiMado(true);
+      }
+      async function yominaoshiMado(force) {
+        if (!LOGGED_IN_ID || !_appReady || !SB) return;
+        var ima = Date.now();
+        if (_ynHashiri && ima - _ynHajime < 20000) {
+          _ynMachi = true;
+          return;
+        }
+        if (_ynHokaChu()) {
+          _ynMachi = true;
+          return;
+        }
+        if (!force && ima - _ynHajime < 5000) return;
+        _ynMachi = false;
+        _ynHashiri = true;
+        _ynHajime = ima;
+        var gen = (_ynGen += 1);
+        try {
+          if (_entrySavingP) {
+            try {
+              await _entrySavingP;
+            } catch (_) {}
+          }
+          var A = CURRENT_ACCOUNT;
+          var S = _ynSig();
+          var m;
+          try {
+            m = await kuraMeisaiYomu();
+          } catch (e) {
+            m = { error: e };
+          }
+          // ★ここから await 無し★（判じてから 替える 間に 手元の 書きが 入らない）
+          if (gen !== _ynGen || A !== CURRENT_ACCOUNT || !LOGGED_IN_ID || !_appReady) return;
+          if (m.error) {
+            if (!_ynYomenai) {
+              _ynYomenai = true;
+              _ynShirase("最新の 明細を 読めませんでした（表は 前の まま）", 5000);
+            }
+            return;
+          }
+          _ynYomenai = false;
+          if (_ynHokaChu()) {
+            _ynMachi = true;
+            return;
+          }
+          if (_ynSig() !== S) {
+            // 読む 間に 手元で 保存・消し・会社名の 変更＝古い 読みで 後戻り させない。3秒後に 読み直す
+            clearTimeout(_ynSaiTm);
+            _ynSaiTm = setTimeout(function () {
+              yominaoshiMado(true);
+            }, 3000);
+            return;
+          }
+          var zm = Nijuu.zureKazoeru(meisaiZureList(DB), meisaiZureList(m.db));
+          if (!zm.zenbu) return;
+          DB = m.db;
+          naoshiYomu();
+          [
+            refreshMonthSelect,
+            renderList,
+            renderPayments,
+            updatePayBadge,
+            renderModose,
+            renderReport,
+          ].forEach(function (f) {
+            try {
+              f();
+            } catch (e) {
+              console.warn("yominaoshi redraw", e);
+            }
+          });
+          try {
+            generateInvoices(true);
+          } catch (e) {
+            console.warn("yominaoshi redraw", e);
+          }
+          _ynShirase(
+            "最新の 明細に しました（足す " +
+              zm.tasu +
+              "・直す " +
+              (zm.naoru + zm.kasanaru) +
+              "・消す " +
+              zm.kieru +
+              "）",
+            4000
+          );
+        } finally {
+          if (gen === _ynGen) {
+            _ynHashiri = false;
+            // 走り中に 来た 引き金＝終わった 後に 1回 読む（対立役 任意3）
+            if (_ynMachi) setTimeout(_ynMachiTokeru, 0);
+          }
+        }
+      }
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") yominaoshiMado(false);
+      });
+      window.addEventListener("focus", function () {
+        yominaoshiMado(false);
+      });
+
+      /* ===================================================================
+      一覧 / 修正
+      =================================================================== */
       // 期間プルダウンを最新化（「全期間」＋データのある月だけ）
       function refreshMonthSelect() {
         var sel = document.getElementById("listMonth");
@@ -166,90 +312,4 @@
           })
           .join("");
         attachSwipeHandlers();
-      }
-      function openEdit(id) {
-        var r = DB.filter(function (x) {
-          return x.id === id;
-        })[0];
-        if (!r) return;
-        var m = MASTER[r.会社名];
-        // 編集はその会社のitems（無ければ全列）を表示
-        var keys =
-          m && m.items
-            ? m.items.slice()
-            : FIELD_DEFS.map(function (f) {
-                return f.key;
-              });
-        document.getElementById("modalTitle").textContent = "明細を編集";
-        var fields = keys
-          .map(function (k) {
-            var def = FIELD_DEFS.filter(function (f) {
-              return f.key === k;
-            })[0];
-            var t = def ? def.type : "text";
-            var val = esc(r[k]);
-            // ★距離だけ小数を打てるようにする (2026-08-05)★
-            //   ダイコメのメーターが 5.36km と実測どおり入れてくるようになった。
-            //   数の欄は今まで [^0-9] を全部消していたので、★距離を打ち直すと
-            //   5.36 → 536 になっていた★。金額・人数は今までどおり整数のみ。
-            var _dec = k === "距離";
-            var inp =
-              t === "date"
-                ? '<input class="finput" type="date" id="ed_' + k + '" value="' + val + '">'
-                : t === "number"
-                  ? '<input class="finput fnum" inputmode="' +
-                    (_dec ? "decimal" : "numeric") +
-                    '" ' +
-                    NOFILL +
-                    ' oninput="this.value=this.value.replace(' +
-                    (_dec ? "/[^0-9.]/g" : "/[^0-9]/g") +
-                    ",'')\" id=\"ed_" +
-                    k +
-                    '" value="' +
-                    val +
-                    '">'
-                  : '<input class="finput" ' + NOFILL + ' id="ed_' + k + '" value="' + val + '">';
-            return '<div class="frow"><div class="flabel">' + esc(k) + "</div>" + inp + "</div>";
-          })
-          .join("");
-        // ★車（任意）★ 2026-10-23＝手で入れた行だけ・札が読めた時だけ。
-        //   事務所から来た行（dk_source・dk_ref が在る）の車は 事務所の札が正本＝ここでは変えない。
-        if (KURUMA_FUDA.length && !r.dk_source && !r.dk_ref)
-          fields +=
-            '<div class="frow"><div class="flabel">車</div>' +
-            '<select class="finput ed-car" id="ed__car">' +
-            kurumaOptsHtml(r.dk_car || "") +
-            "</select></div>";
-        // ★2026-08-25 直し★：2026-08-21 に「（idで特定）」の見出しを消した時、
-        //   ★代入が `= "";` で終わってしまい、後ろの連結が誰にも渡らない ただの式★ になっていた。
-        //   ＝ 一覧から1件 押すと ★「明細を編集」と「閉じる」だけの空の画面★ が出る＝直せない。
-        //   構文は正しいので lint も試験も緑のまま通っていた。
-        //   見張り: tests/dead-expression.test.js（誰にも渡らない式が1件でも在れば赤）
-        // ★0円と 決める 印の 欄★ 2026-11-04（前の 版で 空を 0 に された メーター行は 0 と 打っても 印が 付かない・本番前の 対立役 注1）
-        //   出すのは メーターの 行で 額が 0 で メーターの 料金（dk_meter_yen）も 無い 時 だけ
-        var zeroKimeHtml = "";
-        if (
-          (r.dk_source || r.dk_ref) &&
-          Number(r.金額) === 0 &&
-          r.金額 !== "" &&
-          (r.dk_meter_yen === "" || r.dk_meter_yen == null)
-        )
-          zeroKimeHtml =
-            '<label class="ai-kakunin"><input type="checkbox" id="ed__zero0"' +
-            (r.ryokin_0_kimeta === true ? " checked" : "") +
-            "> この乗車は 0円（料金なし）で 決める</label>";
-        document.getElementById("modalBody").innerHTML =
-          /* ★中の言葉(id)は客に見せない★ 2026-08-21 */
-          fields +
-          zeroKimeHtml +
-          naoshiIchiranHtml(NAOSHI.meisai[String(r.id)]) +
-          '<div style="display:flex;gap:8px;margin-top:14px;">' +
-          '<button class="btn btn-danger btn-sm" style="flex:1;" onclick="deleteRow(\'' +
-          r.id +
-          "')\">削除</button>" +
-          '<button class="btn btn-primary btn-sm" style="flex:2;" onclick="saveEdit(\'' +
-          r.id +
-          "')\">保存</button></div>";
-        _edMotoKiroku(r.id, keys);
-        openModal();
       }
